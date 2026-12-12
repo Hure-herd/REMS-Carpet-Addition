@@ -38,6 +38,14 @@ public class ChunkLoaderState {
     public static void init() {}
 
     //#if MC<12105
+    public static final ChunkTicketType<ChunkPos> PET_RECALL = ChunkTicketType.create("rems_pet_recall", Comparator.comparingLong(ChunkPos::toLong), 100);
+    //#elseif MC<12109
+    //$$ public static final ChunkTicketType PET_RECALL = ChunkTicketType.register("rems_pet_recall", 100,false,ChunkTicketType.Use.LOADING_AND_SIMULATION);
+    //#else
+    //$$ public static final ChunkTicketType PET_RECALL = ChunkTicketType.register("rems_pet_recall", 100, ChunkTicketType.FOR_LOADING | ChunkTicketType.FOR_SIMULATION);
+    //#endif
+
+    //#if MC<12105
     public static final ChunkTicketType<ChunkPos> ENDER_PEARLS = ChunkTicketType.create("ender_pearls", Comparator.comparingLong(ChunkPos::toLong), 20);
     //#elseif MC<12109
     //$$ public static final ChunkTicketType ENDER_PEARLS = ChunkTicketType.register("ender_pearls", 20,true,ChunkTicketType.Use.LOADING_AND_SIMULATION);

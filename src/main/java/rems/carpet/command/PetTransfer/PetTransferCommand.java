@@ -66,13 +66,12 @@ public class PetTransferCommand {
                                     }
                                     var target = EntityArgumentType.getPlayer(ctx, "target");
                                     for (ServerWorld world : ctx.getSource().getServer().getWorlds()) {
-                                        if (world.getEntity(uuid) instanceof MobEntity pet
+                                        if (world.getEntity(uuid) instanceof MobEntity pet && pet.isAlive()
                                                 && ctx.getSource().getPlayer().getUuid().equals(PetCapture.owner(pet))) {
                                             if (((rems.carpet.utils.PetCapture.CapturedPet) pet).rems$getPetOwner() != null) {
                                                 PetCaptureRegistry.observe(pet);
-                                                if (!PetCaptureRegistry.get(ctx.getSource().getServer()).acquire(
-                                                        pet.getUuid(), target.getUuid(), PetCaptureRegistry.type(pet))) {
-                                                    ctx.getSource().sendError(ComponentTranslate.tr("petCapture.transfer_limit", REMSSettings.petCaptureLimit));
+                                                if (!PetCaptureRegistry.get(ctx.getSource().getServer()).activate(pet, target.getUuid())) {
+                                                    ctx.getSource().sendError(ComponentTranslate.tr("petCapture.transfer_limit"));
                                                     return 0;
                                                 }
                                                 PetCapture.assignOwner(pet, target);

@@ -35,9 +35,9 @@ public class ClearPearTrailCommand {
         dispatcher.register(CommandManager.literal("clearPearlTrail")
                 .requires(source -> CommandHelper.canUseCommand(source, REMSSettings.commandClearPearTrail))
                 .executes(context -> {
-                    ClearPearTrail.clearAll();
+                    int cleared = ClearPearTrail.clearAll();
                     context.getSource().sendFeedback(()->
-                            ComponentTranslate.tr("clearPearlTrail.success"), false);
+                            ComponentTranslate.tr("clearPearlTrail.success", cleared), false);
                     return Command.SINGLE_SUCCESS;
                 })
         );

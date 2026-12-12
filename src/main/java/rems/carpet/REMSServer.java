@@ -37,6 +37,7 @@ import rems.carpet.command.Commands;
 import rems.carpet.utils.DisableAi.AiGoalRegistrar;
 import rems.carpet.utils.DurableItemShadow.ShadowCacheManager;
 import rems.carpet.utils.PetCapture.PetCaptureRegistry;
+import rems.carpet.utils.HopperCounterWhitelist.CounterWhitelistState;
 
 import java.util.Map;
 
@@ -76,6 +77,7 @@ public class REMSServer implements CarpetExtension, ModInitializer
                 Commands.register(dispatcher, context));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             ShadowCacheManager.clearCache();
+            CounterWhitelistState.clear(server);
         });
         ChunkLoaderState.init();
         AiGoalRegistrar.initialize();

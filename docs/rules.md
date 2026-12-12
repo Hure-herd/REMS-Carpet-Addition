@@ -91,6 +91,7 @@ SunnySlopes 的[PearlTickets](https://github.com/SunnySlopes/PearlTickets)
 
 ## 珍珠超传(PortalPearlWarp)
 可以在某些特定的位置触发超传。  
+开启后，位于超传坐标范围内的珍珠会跳过地狱门自身的跨维度传送，继续撞击黑曜石门框以触发超传。
 下面是地狱门的位置，都是正正或者负负
 
 | 地狱传送门位置（正中央)  |   主世界传送门位置（正中央)    |
@@ -110,6 +111,15 @@ SunnySlopes 的[PearlTickets](https://github.com/SunnySlopes/PearlTickets)
 * 可选参数: `true`, `false`
 * 开启方法: `/carpet chestMinecartChunkLoader true`
 * 分类: `REMS` , `Feature`
+
+## 关闭末地折跃门冷却(disableEndGatewayCooldown)
+
+同时关闭折跃门方块冷却和折跃门传送施加给实体的冷却。物品等实体离开一个折跃门后，可以立即进入另一个折跃门；进入折跃门时也会忽略已有的实体传送冷却。其他类型传送门的冷却判定保持原样。
+
+* 默认值: `false`
+* 可选参数: `true`, `false`
+* 开启方法: `/carpet disableEndGatewayCooldown true`
+* 分类: `REMS`, `Feature`, `Survival`
 
 ## 末地折跃门加载(EndGatewayChunkLoader)
 #### MC<1.21时存在
@@ -284,7 +294,8 @@ SunnySlopes 的[PearlTickets](https://github.com/SunnySlopes/PearlTickets)
 * 分类: `REMS` , `feature`
 
 ## 无感珍珠加载(NoSensationPearlLoad)
-在大于300速度且第一次时会少量调用raycast，计算后保存，下一次调用时直接去除raycast
+珍珠的 X 或 Z 方向速度绝对值首次超过 300 时开始记录轨迹，并利用高度图跳过部分方块射线检测。接近地面时检测可命中的实体；整段轨迹高于沿途最高方块约 4 格时，只检测已加载的激活 TNT。记录和回放都以珍珠本 tick 飞过的线段和 TNT 当时的碰撞箱判断拦截。回放到缓存终点后恢复正常飞行，若未命中则继续记录。
+使用 `/clearPearlTrail` 清除当前内存中的轨迹缓存，命令会显示清除的条数。清除时已在记录或回放的珍珠停止使用旧轨迹；尚未达到记录速度的珍珠，之后被加速时仍可开始记录。
 * 默认值: `false`
 * 可选参数: `true`, `false`
 * 开启方法: `/carpet noSensationPearlLoad true`
@@ -342,9 +353,20 @@ SunnySlopes 的[PearlTickets](https://github.com/SunnySlopes/PearlTickets)
 
 ## 宠物抓取(petCapture)
 使用铁砧将末影之眼命名为 `收服之眼` 或 `Capture Eye`（英文不区分大小写），右键发射投射物。每次命中符合条件的生物有 25% 概率收服；允许普通敌对生物、凋灵和末影龙，不允许玩家、其他玩家的宠物以及正在骑乘或载客的生物。未命中或收服失败也会消耗一颗眼，创造模式除外。客户端和服务端均需安装模组。
-成功后原生物消失，原地生成特殊刷怪蛋。首次收服时，蛋名根据 Carpet 的 `language` 设置显示为 `宠物：官方名称` 或 `Pet: Official Name`；生物有命名牌名称时使用该名称。之后收回宠物也沿用它当前的命名牌名称，否则使用官方名称。蛋保存原生物 UUID、主人、生命值、名称、装备和其他存档数据。
+收服成功后，宠物蛋会进入主人的背包。背包已满时，蛋掉落在生物所在的位置。首次收服时，蛋名根据 Carpet 的 `language` 设置显示为 `宠物：官方名称` 或 `Pet: Official Name`；生物有命名牌名称时使用该名称。之后收回宠物也沿用它当前的命名牌名称，否则使用官方名称。蛋保存原生物 UUID、主人、生命值、名称、装备和其他存档数据。
 只有主人能右键方块释放宠物，位置必须有足够空间（Boss 尤其需要大空间）。召唤成功消耗蛋，包括创造模式；失败保留蛋。不能用宠物蛋修改刷怪笼、生成幼崽或让发射器直接生成生物。主人和停留状态会存档；关闭规则会阻止收服和释放，但已释放的宠物仍保持忠诚。
-宠物不会主动攻击，通常在同维度内跟随主人；主人空手右键可切换跟随与停留。主人潜行时空手右键自己的宠物会 100% 收回，并在原地生成原数据宠物蛋。不会跨维度或自动传送，部分生物的原版移动方式会限制跟随。
+宠物活动时每 200 游戏刻（正常速度下 10 秒）自动恢复 1 点生命值（半颗心）。主人手持鞍右键可骑乘宠物（不消耗鞍）；方向键控制移动，空格跳跃，潜行下骑。飞行宠物可用视角和空格控制高度。宠物不会主动攻击。空手右键切换跟随或停留，潜行时空手右键可直接收回宠物，背包已满时蛋掉落在原地。处于跟随状态且正在更新的宠物会尝试跨维度跟随主人。同维度的普通宠物距离主人至少 12 格时会尝试传送。宠物停留、骑乘、载客或附近缺少安全落脚点时，自动传送会暂停。
+
+收服嘎枝后，宠物脱离嘎枝之心。原心脏在该宠物占用名额期间暂停生成守护者，宠物死亡或解绑后恢复原版生成条件。
+
+开启规则后，以下命令仅管理自己的收服宠物，UUID 支持 Tab 补全。
+
+* `/pet list` 显示种类、UUID、当前位置或最后记录的区块，以及宠物蛋状态和总名额。
+* `/pet recall <UUID>` 将宠物召回身边并切换为跟随。若区块已卸载，服务器会临时加载记录的区块寻找原实体。每位玩家同时可以进行一次区块查找，最多等待 100 游戏刻。
+* `/pet unbind <UUID>` 解除归属并释放名额。卸载的实体在下次加载时解除归属。**解绑会使宠物蛋和备份失效**，想保留实体时请先召回再解绑。
+
+新收服或收回的宠物蛋会在世界的 `data/rems_pet_capture.json` 中保存备份。丢失宠物蛋后仍可召回，成功后旧蛋失效。旧版记录缺少备份和位置时，请将旧蛋放入背包或让原实体加载，再召回。若两者都找不到，可解绑清理旧记录。
+
 开启 `/carpet commandpetOwnerTransfer true`，主人执行 `/petTransfer <宠物UUID> <目标玩家>` 即可转让这些宠物。需要先释放宠物，不能直接转让手中的蛋。
 
 * 默认值：`false`
@@ -353,11 +375,22 @@ SunnySlopes 的[PearlTickets](https://github.com/SunnySlopes/PearlTickets)
 * 分类：`REMS`, `Feature`, `Survival`
 
 ## 每种宠物数量上限 (petCaptureLimit)
-每位玩家按生物种类独立计算收服宠物数量：设置为 `3` 时，可同时拥有 3 只僵尸、3 只骷髅等，不是全部宠物总共 3 只。宠物蛋（包括存放在箱子里的蛋）和已释放宠物共同占名额；放出或重新收回同一只宠物不会重复计数。正常死亡释放名额，卸载区块、下线或关闭规则不会清空计数。只统计通过收服功能获得的宠物，不限制原版驯养数量。
-转让已收服宠物时检查接收者的同种上限，成功后原主人名额释放、新主人名额增加。降低上限不会删除已有宠物，已经计数的蛋仍可放出，但不能新增超过上限的宠物。设置为 `0` 关闭数量限制，记录仍保留。 销毁或丢失蛋不会自动释放名额，需先释放宠物再正常死亡；管理员删除实体也不视为正常死亡。文件损坏或读写失败时会阻止新增登记或转让，不会静默清零绕过限制。
+每位玩家按种类分别计数。设为 `3` 时，每人最多拥有 3 只僵尸、3 只骷髅等。已释放宠物和宠物蛋共用名额，同一 UUID 只计一次。宠物死亡、被永久移除或解绑时释放名额。区块卸载、下线、跨维度、丢失蛋或关闭规则时保留名额。原版驯养的生物只有被收服后才计数。
+
+收服和转让会同时检查接收者的每种上限和总上限。降低上限后，已有宠物仍可收回和放出。登记文件损坏或读写失败时，服务器会阻止新增登记或转让。
+
 * 默认值：`0`（不限）
 * 可选参数：任意非负整数，例如 `0`, `3`, `4`
 * 设置方法：`/carpet petCaptureLimit 3`
+* 分类：`REMS`, `Feature`, `Survival`
+
+## 宠物收服总上限 (petCaptureTotalLimit)
+
+每位玩家所有种类的宠物共用总名额。例如每种上限为 `3`、总上限为 `5` 时，同时拥有 3 只僵尸和 2 只骷髅就会达到总上限。
+
+* 默认值：`0`（不限）
+* 可选参数：任意非负整数
+* 设置方法：`/carpet petCaptureTotalLimit 5`
 * 分类：`REMS`, `Feature`, `Survival`
 
 ## 负数物品栈 (negativeItemStacks)
@@ -367,3 +400,28 @@ SunnySlopes 的[PearlTickets](https://github.com/SunnySlopes/PearlTickets)
 * 可选参数：`true`, `false`
 * 开启方法：`/carpet negativeItemStacks true`
 * 分类：`REMS`, `Experimental`
+
+## 漏斗计数器物品白名单（hopperCounterWhitelist）
+
+仅显示各颜色白名单内物品的计数和效率，其余物品继续记录并可点击展开。默认关闭。使用 `/counter [颜色] whitelist add <物品,物品>`，省略颜色默认白色；颜色使用英文名，物品使用 ID，多个物品用英文逗号分隔。空白名单保持显示全部物品。
+
+* 默认值：`false`
+* 开启：`/carpet hopperCounterWhitelist true`
+* 分类：`REMS`、`feature`、`survival`
+
+## 漏斗计数器白名单物品进入提醒（hopperCounterWhitelistNotify）
+
+白名单物品首次经过对应颜色的计数器时广播时间、维度、漏斗坐标、物品及计数器记录时长。每种物品每个颜色提醒一次，重置计数器后重新触发。需要开启 `hopperCounterWhitelist`。
+
+* 默认值：`false`
+* 开启：`/carpet hopperCounterWhitelistNotify true`
+* 分类：`REMS`、`feature`、`survival`
+
+## 漏斗计数器白名单物品进入冻结游戏（hopperCounterWhitelistFreeze）
+
+首次进入提醒触发时冻结游戏，并在提醒后注明“游戏已冻结”。需先开启 `hopperCounterWhitelistNotify`，否则拒绝开启并给出提示。
+
+* 默认值：`false`
+* 开启：`/carpet hopperCounterWhitelistFreeze true`
+* 分类：`REMS`、`feature`、`survival`
+* 恢复：`/tick unfreeze`；1.20.1 使用 `/tick freeze`。

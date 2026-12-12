@@ -25,13 +25,27 @@ import net.minecraft.block.entity.EndGatewayBlockEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import rems.carpet.REMSSettings;
+//#if MC<12100
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.entity.Entity;
+//#endif
 
 @Mixin(EndGatewayBlockEntity.class)
 public abstract class EndGatewayBlockEntityMixin {
+    @Shadow private int teleportCooldown;
+
+    @Inject(method = "needsCooldownBeforeTeleporting", at = @At("HEAD"), cancellable = true)
+    private void ignoreGatewayCooldown(CallbackInfoReturnable<Boolean> cir) {
+        if (REMSSettings.disableEndGatewayCooldown) cir.setReturnValue(false);
+    }
+
     @Inject(method = "startTeleportCooldown", at = @At("HEAD"), cancellable = true)
     private static void disableEndGatewayCooldown(
             World world,
@@ -41,7 +55,22 @@ public abstract class EndGatewayBlockEntityMixin {
             CallbackInfo ci
     ) {
         if (REMSSettings.disableEndGatewayCooldown) {
+            // Older gateways set a temporary 100-tick cooldown before teleporting.
+            // Cancelling the final 40-tick reset alone leaves that value behind.
+            ((EndGatewayBlockEntityMixin) (Object) blockEntity).teleportCooldown = 0;
             ci.cancel();
         }
     }
+
+    //#if MC<12100
+    @WrapOperation(method = "canTeleport", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;hasPortalCooldown()Z"))
+    private static boolean ignoreEntityCooldown(Entity entity, Operation<Boolean> original) {
+        return !REMSSettings.disableEndGatewayCooldown && original.call(entity);
+    }
+
+    @WrapOperation(method = "tryTeleportingEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;resetPortalCooldown()V"))
+    private static void skipEntityCooldown(Entity entity, Operation<Void> original) {
+        if (!REMSSettings.disableEndGatewayCooldown) original.call(entity);
+    }
+    //#endif
 }

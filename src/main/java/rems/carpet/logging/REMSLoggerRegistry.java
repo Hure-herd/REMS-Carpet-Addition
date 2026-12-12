@@ -23,6 +23,7 @@ package rems.carpet.logging;
 import carpet.logging.HUDLogger;
 import carpet.logging.Logger;
 import carpet.logging.LoggerRegistry;
+import rems.carpet.logging.logger.AutoSaveLogger;
 import rems.carpet.logging.logger.LoadedChunksLogger;
 import rems.carpet.logging.logger.PoisLogger;
 import java.lang.reflect.Field;
@@ -33,12 +34,14 @@ public class REMSLoggerRegistry {
 
     public static boolean __poi;
     public static boolean __loadedChunks;
+    public static boolean __autosave;
 
     private static final List<Runnable> onRegisteredCallbacks = new ArrayList<>();
 
     public static void registerLoggers() {
         register(PoisLogger.getInstance());
         register(LoadedChunksLogger.getInstance());
+        register(AutoSaveLogger.getInstance());
         onRegisteredCallbacks.forEach(Runnable::run);
     }
 

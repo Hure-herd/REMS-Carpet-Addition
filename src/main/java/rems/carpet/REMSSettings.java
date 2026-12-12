@@ -141,11 +141,35 @@ public class REMSSettings
     public static boolean negativeItemStacks = false;
 
     @Rule(categories = {REMS, FEATURE, SURVIVAL})
+    public static boolean hopperCounterWhitelist = false;
+
+    @Rule(categories = {REMS, FEATURE, SURVIVAL})
+    public static boolean hopperCounterWhitelistNotify = false;
+
+    @Rule(categories = {REMS, FEATURE, SURVIVAL}, validators = CounterWhitelistFreezeValidator.class)
+    public static boolean hopperCounterWhitelistFreeze = false;
+
+    public static class CounterWhitelistFreezeValidator extends Validator<Boolean> {
+        @Override
+        public Boolean validate(ServerCommandSource source, CarpetRule<Boolean> rule, Boolean value, String input) {
+            if (value && !hopperCounterWhitelistNotify) {
+                if (source != null) source.sendError(rems.carpet.utils.ComponentTranslate.tr("counterWhitelist.notify_required"));
+                return null;
+            }
+            return value;
+        }
+    }
+
+    @Rule(categories = {REMS, FEATURE, SURVIVAL})
     public static boolean petCapture = false;
 
     @Rule(categories = {REMS, FEATURE, SURVIVAL}, options = {"0", "3", "4"}, strict = false,
             validators = Validators.NonNegativeNumber.class)
     public static int petCaptureLimit = 0;
+
+    @Rule(categories = {REMS, FEATURE, SURVIVAL}, options = {"0", "10", "20"}, strict = false,
+            validators = Validators.NonNegativeNumber.class)
+    public static int petCaptureTotalLimit = 0;
 
     @Rule(
             categories = {REMS, FEATURE, SURVIVAL}

@@ -34,7 +34,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -46,6 +45,7 @@ import rems.carpet.REMSServer;
 import rems.carpet.REMSSettings;
 import rems.carpet.utils.ChunkLoader.ChunkLoaderState;
 import rems.carpet.utils.NoSensationPearlLoad.ClearPearTrail;
+import rems.carpet.utils.NoSensationPearlLoad.PearlEntityCollision;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -73,8 +73,11 @@ public abstract class EnderPearlEntityMixin extends ThrownItemEntity {
     @Unique private String cacheKey = null;
     @Unique private boolean isReplaying = false;
     @Unique private boolean isRecording = false;
+    @Unique private boolean sharesCachedPrefix = false;
     @Unique private int replayTick = 0;
     @Unique private boolean initialized = false;
+    @Unique private boolean cacheGenerationObserved = false;
+    @Unique private long cacheGeneration;
     @Unique private List<Vec3d> currentRecordingPath = null;
     @Unique private List<Vec3d> currentRecordingVelocities = null;
 
@@ -91,16 +94,38 @@ public abstract class EnderPearlEntityMixin extends ThrownItemEntity {
         if(!REMSSettings.noSensationPearlLoad)return;
         EnderPearlEntity pearl = (EnderPearlEntity) (Object) this;
 
+        if (!this.cacheGenerationObserved) {
+            this.cacheGenerationObserved = true;
+            this.cacheGeneration = ClearPearTrail.generation();
+        } else if (this.cacheGeneration != ClearPearTrail.generation()) {
+            this.cacheGeneration = ClearPearTrail.generation();
+            this.isReplaying = false;
+            this.isRecording = false;
+            this.sharesCachedPrefix = false;
+            this.cacheKey = null;
+            this.currentRecordingPath = null;
+            this.currentRecordingVelocities = null;
+            if (this.initialized) return;
+        }
+
         if (!this.initialized) {
-            this.initialized = true;
             Vec3d velocity = pearl.getVelocity();
 
             if (Math.abs(velocity.x) > 300.0D || Math.abs(velocity.z) > 300.0D) {
+                this.initialized = true;
                 this.cacheKey = this.generateKey(pearl);
 
-                if (ClearPearTrail.PATH_CACHE.containsKey(this.cacheKey) && ClearPearTrail.HIT_CACHE.containsKey(this.cacheKey)) {
+                HitResult.Type cachedHit = ClearPearTrail.HIT_CACHE.get(this.cacheKey);
+                if (ClearPearTrail.PATH_CACHE.containsKey(this.cacheKey)
+                        && ClearPearTrail.VELOCITY_CACHE.containsKey(this.cacheKey)
+                        && cachedHit != null) {
                     this.isReplaying = true;
+                    // The first cached point is the recording's starting position, not a movement.
+                    this.replayTick = 1;
                 } else {
+                    ClearPearTrail.PATH_CACHE.remove(this.cacheKey);
+                    ClearPearTrail.VELOCITY_CACHE.remove(this.cacheKey);
+                    ClearPearTrail.HIT_CACHE.remove(this.cacheKey);
                     this.isRecording = true;
                     this.currentRecordingPath = new ArrayList<>();
                     this.currentRecordingVelocities = new ArrayList<>();
@@ -115,30 +140,39 @@ public abstract class EnderPearlEntityMixin extends ThrownItemEntity {
             List<Vec3d> cachedPath = ClearPearTrail.PATH_CACHE.get(this.cacheKey);
             List<Vec3d> cachedVels = ClearPearTrail.VELOCITY_CACHE.get(this.cacheKey);
 
+            if (cachedPath == null || cachedVels == null || cachedPath.isEmpty()
+                    || cachedPath.size() != cachedVels.size()) {
+                this.isReplaying = false;
+                return;
+            }
             if (this.replayTick < cachedPath.size()) {
                 Vec3d currentPos = pearl.getPos();
                 Vec3d nextPos = cachedPath.get(this.replayTick);
-
-                HitResult hitCheck = pearl.getWorld().raycast(new RaycastContext(
-                        currentPos, nextPos,
-                        RaycastContext.ShapeType.COLLIDER,
-                        RaycastContext.FluidHandling.NONE,
-                        pearl
-                ));
-
-                if (hitCheck.getType() != HitResult.Type.MISS) {
-                    ClearPearTrail.PATH_CACHE.remove(this.cacheKey);
-                    ClearPearTrail.VELOCITY_CACHE.remove(this.cacheKey);
-                    ClearPearTrail.HIT_CACHE.remove(this.cacheKey);
-
-                    this.onCollision(hitCheck);
+                HitResult hit = PearlEntityCollision.findCollision(pearl.getWorld(), pearl, currentPos, nextPos, this::canHit);
+                if (hit != null && hit.getType() != HitResult.Type.MISS) {
+                    if (hit.getType() == HitResult.Type.BLOCK) {
+                        ClearPearTrail.PATH_CACHE.remove(this.cacheKey);
+                        ClearPearTrail.VELOCITY_CACHE.remove(this.cacheKey);
+                        ClearPearTrail.HIT_CACHE.remove(this.cacheKey);
+                    }
+                    pearl.setPosition(hit.getPos());
+                    this.onCollision(hit);
                     pearl.discard();
                     ci.cancel();
                     return;
                 }
-
                 pearl.setPosition(nextPos);
                 pearl.setVelocity(cachedVels.get(this.replayTick));
+                // Replay cancels the rest of tick, including the pearl's chunk ticket update.
+                if (pearl.getWorld() instanceof ServerWorld && pearl.getOwner() instanceof ServerPlayerEntity) {
+                    //#if MC<12102
+                    if (REMSSettings.enderpearlloadchunk) this.chunkTicketExpiryTicks = this.handleThrownEnderPearl();
+                    //#else
+                    //$$ if (!REMSSettings.pearlnotloadingchunk) {
+                    //$$     ((ServerPlayerEntity) pearl.getOwner()).handleThrownEnderPearl(pearl);
+                    //$$ }
+                    //#endif
+                }
                 //#if MC<260000
                 pearl.velocityModified = true;
                 //#else
@@ -147,12 +181,12 @@ public abstract class EnderPearlEntityMixin extends ThrownItemEntity {
                 this.replayTick++;
                 ci.cancel();
             } else {
-                HitResult cachedHit = ClearPearTrail.HIT_CACHE.get(this.cacheKey);
-                if (cachedHit != null) {
-                    this.onCollision(cachedHit);
-                }
-                pearl.discard();
-                ci.cancel();
+                // No movement was recorded for the impact tick. Let vanilla compute its actual ray.
+                this.isReplaying = false;
+                this.isRecording = true;
+                this.sharesCachedPrefix = true;
+                this.currentRecordingPath = cachedPath;
+                this.currentRecordingVelocities = cachedVels;
             }
         }
     }
@@ -163,6 +197,12 @@ public abstract class EnderPearlEntityMixin extends ThrownItemEntity {
         EnderPearlEntity pearl = (EnderPearlEntity) (Object) this;
 
         if (this.isRecording && !pearl.isRemoved() && this.currentRecordingPath != null) {
+            // Keep the published trajectory read-only until a surviving pearl actually extends it.
+            if (this.sharesCachedPrefix) {
+                this.currentRecordingPath = new ArrayList<>(this.currentRecordingPath);
+                this.currentRecordingVelocities = new ArrayList<>(this.currentRecordingVelocities);
+                this.sharesCachedPrefix = false;
+            }
             this.currentRecordingPath.add(pearl.getPos());
             this.currentRecordingVelocities.add(pearl.getVelocity());
         }
@@ -171,10 +211,16 @@ public abstract class EnderPearlEntityMixin extends ThrownItemEntity {
     @Inject(method = "onCollision", at = @At("HEAD"))
     private void onCollisionHead(HitResult hitResult, CallbackInfo ci) {
         if(!REMSSettings.noSensationPearlLoad)return;
-        if (this.isRecording && this.cacheKey != null && this.currentRecordingPath != null) {
-            ClearPearTrail.PATH_CACHE.put(this.cacheKey, this.currentRecordingPath);
-            ClearPearTrail.VELOCITY_CACHE.put(this.cacheKey, this.currentRecordingVelocities);
-            ClearPearTrail.HIT_CACHE.put(this.cacheKey, hitResult);
+        if (this.isRecording && this.cacheGeneration == ClearPearTrail.generation()
+                && hitResult.getType() != HitResult.Type.MISS
+                && this.cacheKey != null && this.currentRecordingPath != null) {
+            if (!this.sharesCachedPrefix) {
+                ClearPearTrail.PATH_CACHE.put(this.cacheKey, this.currentRecordingPath);
+                ClearPearTrail.VELOCITY_CACHE.put(this.cacheKey, this.currentRecordingVelocities);
+                ClearPearTrail.HIT_CACHE.put(this.cacheKey, hitResult.getType());
+            } else if (ClearPearTrail.PATH_CACHE.get(this.cacheKey) == this.currentRecordingPath) {
+                ClearPearTrail.HIT_CACHE.put(this.cacheKey, hitResult.getType());
+            }
             this.isRecording = false;
         }
     }

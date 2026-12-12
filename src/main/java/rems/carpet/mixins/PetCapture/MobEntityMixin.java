@@ -23,6 +23,7 @@ package rems.carpet.mixins.PetCapture;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
@@ -106,6 +107,19 @@ public abstract class MobEntityMixin implements CapturedPet {
     private void togglePetStay(PlayerEntity player, Hand hand, CallbackInfoReturnable<ActionResult> cir) {
     //#endif
         MobEntity mob = (MobEntity) (Object) this;
+        if (rems$getPetOwner() != null && rems$getPetOwner().equals(player.getUuid())
+                && player.getStackInHand(hand).getItem() == Items.SADDLE && !player.isSneaking()
+                && !mob.hasPassengers() && !mob.hasVehicle()) {
+            if (!PetCapture.world(player).isClient()) {
+                //#if MC>=12110
+                //$$ if (player.startRiding(mob, true, false)) rems$setPetSitting(false);
+                //#else
+                if (player.startRiding(mob, true)) rems$setPetSitting(false);
+                //#endif
+            }
+            cir.setReturnValue(ActionResult.SUCCESS);
+            return;
+        }
         if (rems$getPetOwner() != null && rems$getPetOwner().equals(player.getUuid())
                 && player.getStackInHand(hand).isEmpty() && player.isSneaking()
                 && PetCapture.reclaim(mob, player)) {

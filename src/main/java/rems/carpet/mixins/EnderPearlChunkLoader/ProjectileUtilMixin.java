@@ -29,15 +29,14 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import rems.carpet.REMSSettings;
+import rems.carpet.utils.NoSensationPearlLoad.PearlEntityCollision;
 
 import java.util.function.Predicate;
 
@@ -86,39 +85,8 @@ public class ProjectileUtilMixin {
                 Vec3d end = start.add(velocity);
                 World world = pearl.getWorld();
 
-                double minY = Math.min(start.y, end.y);
-
-                int worldTopLimit = world.getBottomY() + world.getHeight();
-
-                if (minY >= worldTopLimit) {
-                    cir.setReturnValue(BlockHitResult.createMissed(end, Direction.UP, BlockPos.ofFloored(end)));
-                    return;
-                }
-
-                double distance = Math.sqrt(Math.pow(end.x - start.x, 2) + Math.pow(end.z - start.z, 2));
-                int steps = (int) Math.ceil(distance);
-
-                if (steps > 0) {
-                    double dx = (end.x - start.x) / steps;
-                    double dz = (end.z - start.z) / steps;
-                    boolean isSafe = true;
-
-                    for (int i = 0; i <= steps; i++) {
-                        int blockX = MathHelper.floor(start.x + dx * i);
-                        int blockZ = MathHelper.floor(start.z + dz * i);
-
-                        int topY = world.getTopY(Heightmap.Type.MOTION_BLOCKING, blockX, blockZ);
-
-                        if (minY <= topY) {
-                            isSafe = false;
-                            break;
-                        }
-                    }
-
-                    if (isSafe) {
-                        cir.setReturnValue(BlockHitResult.createMissed(end, Direction.UP, BlockPos.ofFloored(end)));
-                    }
-                }
+                HitResult hit = PearlEntityCollision.findCollision(world, pearl, start, end, predicate);
+                cir.setReturnValue(hit != null ? hit : BlockHitResult.createMissed(end, Direction.UP, BlockPos.ofFloored(end)));
             }
         }
     }

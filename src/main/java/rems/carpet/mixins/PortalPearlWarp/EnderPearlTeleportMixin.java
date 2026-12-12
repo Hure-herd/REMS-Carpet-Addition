@@ -20,12 +20,9 @@
 
 package rems.carpet.mixins.PortalPearlWarp;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import rems.carpet.REMSSettings;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.projectile.thrown.ThrownItemEntity;
@@ -41,32 +38,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import rems.carpet.utils.PortalPearlWarpUtil;
 
 
-import java.util.Objects;
-
 import static net.minecraft.particle.ParticleTypes.PORTAL;
 
 @Mixin(EnderPearlEntity.class)
 public abstract class EnderPearlTeleportMixin {
-    //#if MC>12006
-    //$$  @WrapOperation(
-    //$$         method = "canTeleportEntityTo",
-    //$$         at = @At(
-    //$$                 value = "INVOKE",
-    //$$                 target = "Lnet/minecraft/entity/Entity;canUsePortals(Z)Z"
-    //$$         )
-    //$$ )
-    //$$ private static boolean canTeleportEntityTo(Entity entity, boolean allowVehicles, Operation<Boolean> original) {
-    //$$      if (REMSSettings.PortalPearlWarp && entity instanceof EnderPearlEntity) {
-    //$$         if (PortalPearlWarpUtil.isInRange(entity.getX(), entity.getZ())) {
-    //$$             return false;
-    //$$         } else {
-    //$$             return original.call(entity, allowVehicles);
-    //$$         }
-    //$$     } else {
-    //$$        return original.call(entity, allowVehicles);
-    //$$    }
-    //$$ }
-    //#endif
     @Inject(method = "onCollision", at = @At("HEAD"), cancellable = true)
     private void onPearlHit(HitResult hitResult, CallbackInfo ci) {
         if(REMSSettings.PortalPearlWarp){

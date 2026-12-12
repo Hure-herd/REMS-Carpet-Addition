@@ -95,6 +95,7 @@ This reduces lag for fast travel. In 1.12 this value is 200.
 
 ## PortalPearlWarp
 You can trigger a supertransmission at certain locations.
+When enabled, pearls in the warp coordinate ranges bypass the Nether portal's own dimension transfer and continue to hit the obsidian frame to trigger the warp. 
 Below are the locations of the Hell Gates, all positive or negative.
 
 | Nether portal location (center) | Overworld portal location (center) |
@@ -116,6 +117,15 @@ A chest minecart can force load a 1x1 chunk for 2 seconds. This is enabled when 
 * Optional Parameters: `true`, `false`
 * Open Method: `/carpet chestMinecartChunkLoader true`
 * Categories: `REMS` , `Feature`
+
+## DisableEndGatewayCooldown
+
+Disables both the gateway block cooldown and the entity cooldown applied by gateway teleportation. Items and other entities can immediately enter another gateway after leaving one. Gateway entry also ignores an existing entity portal cooldown. Cooldown checks for other portal types retain their normal behavior.
+
+* Default Value: `false`
+* Optional Parameters: `true`, `false`
+* Open Method: `/carpet disableEndGatewayCooldown true`
+* Categories: `REMS`, `Feature`, `Survival`
 
 ## EndGatewayChunkLoader
 #### When MC<1.21 can use it
@@ -309,7 +319,8 @@ Introducing projectile motion logic from version 1.21.2+.
 * Categories: `REMS` , `feature`
 
 ## NoSensationPearlLoad
-When the speed is greater than 300 and it is the first time, a small number of raycast calls will be made. The calculations are saved and the stuttering is reduced on the next call.
+Starts recording a pearl's trajectory when its absolute X or Z velocity first exceeds 300, and uses the heightmap to skip some block raycasts. Near the surface the pearl checks all hittable entities. When the entire segment is more than about four blocks above the highest block along its path, it checks only loaded primed TNT. Both recording and replay use the TNT's bounding box at the time the pearl moves. Normal flight resumes at the cached endpoint and recording continues if the pearl misses.
+Use `/clearPearlTrail` to clear the in-memory trajectory cache; the command reports how many entries were removed. Pearls already recording or replaying stop using their old trajectories, while pearls that have not yet reached the recording speed can still start recording when accelerated.
 
 * Default Value: `false`
 * Optional Parameters: `true`, `false`
@@ -368,9 +379,20 @@ The command block whitelist can be enabled or disabled through the backend, prev
 
 ## PetCapture
 Use an anvil to rename an Eye of Ender to `Capture Eye` (case-insensitive), then right-click to launch the projectile. Each hit on a valid mob has a 25% chance of capturing it; valid targets include standard hostile mobs, the Wither, and the Ender Dragon, but exclude players, other players' pets, and mobs currently mounting or being ridden. An Eye is consumed upon a miss or failed capture (except in Creative mode). The mod must be installed on both the client and the server.
-Upon success, the original mob vanishes, and a special spawn egg is generated in its place. For the first capture, the egg's name appears as `Pet: Official Name` based on Carpet's `language` setting; if the mob has a name tag name, that name is used instead. Subsequent recalls preserve the pet's current name tag name; otherwise, the official name is used. The egg stores the original mob's UUID, owner, health, name, equipment, and other NBT data.
+Upon success, the original mob vanishes, and a special spawn egg is placed in the owner's inventory or dropped at the mob's position if the inventory is full. For the first capture, the egg's name appears as `Pet: Official Name` based on Carpet's `language` setting; if the mob has a name tag name, that name is used instead. Subsequent recalls preserve the pet's current name tag name; otherwise, the official name is used. The egg stores the original mob's UUID, owner, health, name, equipment, and other NBT data.
 Only the owner can right-click a block to release the pet; sufficient space is required at the location (bosses require extra space). A successful summon consumes the egg (even in Creative mode), while a failure preserves it. Pet eggs cannot be used to modify spawners, spawn baby mobs, or trigger direct mob spawning via dispensers. Owner and "stay" status are saved; disabling the rule prevents capture and release, though already released pets remain loyal.
-Pets do not attack proactively and generally follow the owner within the same dimension; the owner can toggle between "follow" and "stay" modes by right-clicking with an empty hand. If the owner sneaks and right-clicks their pet with an empty hand, the pet is recalled with 100% certainty, generating a spawn egg containing the original data. Pets do not cross dimensions or teleport automatically, and some mobs' vanilla movement mechanics may limit their ability to follow.
+Active pets automatically regenerate 1 health point (half a heart) every 200 game ticks (10 seconds at normal speed). The owner can right-click a pet while holding a saddle to ride it without consuming the saddle. Use movement keys and jump to steer, and sneak to dismount; flying pets also use the view angle and jump to control altitude. Pets do not attack proactively and generally follow the owner within the same dimension; the owner can toggle between "follow" and "stay" modes by right-clicking with an empty hand. If the owner sneaks and right-clicks their pet with an empty hand, the pet is recalled with 100% certainty, and its egg is placed in the inventory or dropped if it is full. Following pets with active entity ticks can follow their owner across dimensions. Ordinary pets at least 12 blocks away in the same dimension try to teleport closer. Automatic teleportation pauses while staying, riding, carrying passengers or lacking a safe landing spot.
+
+Capturing a Creaking detaches it from its heart. The original heart can spawn another protector once the pet dies or the owner unbinds it.
+
+While the rule is enabled, these commands manage your own captured pets. Press Tab to complete a pet UUID.
+
+* `/pet list` shows each pet's species, UUID, egg status or last known location and your total slot usage.
+* `/pet recall <UUID>` brings a pet to you and resumes following. The server temporarily loads the last known chunk to look for unloaded pets. Each player can run one search at a time for up to 100 ticks.
+* `/pet unbind <UUID>` clears ownership and frees the slot. Unloaded pets lose ownership on their next load. **Unbinding invalidates the egg and its backup.** Recall the pet first to keep the living mob.
+
+The world file `data/rems_pet_capture.json` backs up newly captured and reclaimed pets while they are in eggs. Recall works even after losing an egg. A successful recall invalidates the original egg. For older records without a backup or location, put the original egg in your inventory or load the pet's chunk before recalling. Unbind a missing pet to free its slot.
+
 With `/carpet commandpetOwnerTransfer true` enabled, the owner can transfer pets by executing `/petTransfer <petUUID> <targetPlayer>`. The pet must be released first; transfer cannot be performed directly on an egg held in hand.
 
 * Default Value:`false`
@@ -379,12 +401,23 @@ With `/carpet commandpetOwnerTransfer true` enabled, the owner can transfer pets
 * Categories:`REMS`, `Feature`, `Survival`
 
 ## PetCaptureLimit
-The number of captured pets is calculated independently for each player based on the creature type; for instance, if the limit is set to `3`, a player can simultaneously own 3 zombies, 3 skeletons, etc., rather than being limited to a total of 3 pets across all types. Pet slots are consumed by both pet eggs (including those stored in chests) and currently released pets; releasing or recalling the same pet does not increment the count multiple times. Slots are freed upon a pet's natural death, whereas unloading chunks, logging off, or disabling the rule does not reset the count. Only pets obtained via the capture function are tracked; the number of pets tamed using vanilla mechanics remains unrestricted.
-When transferring a captured pet, the recipient's limit for that specific type is checked; upon a successful transfer, the original owner's slot is freed, and the new owner's slot usage increases. Lowering the limit does not delete existing pets; eggs already included in the count can still be deployed, though no new pets exceeding the limit can be added. Setting the limit to `0` disables the restriction, though the records are retained. Destroying or losing an egg does not automatically free up a slot; the pet must be released and then die naturally. Administrator-forced entity deletion does not count as a natural death. In the event of file corruption or read/write failures, the system prevents new registrations or transfers rather than silently resetting the count to bypass the limit.
-* Default Value:`0`（不限）
-* Optional Parameters:任意非负整数，例如 `0`, `3`, `4`
-* Open Method:`/carpet petCaptureLimit 3`
-* Categories:`REMS`, `Feature`, `Survival`
+This rule limits each species per player. A limit of `3` allows up to 3 zombies and 3 skeletons. Eggs and released pets count once per UUID. Death, permanent removal and unbinding free a slot. Unloading a chunk, logging out, changing dimensions, losing an egg or disabling the rule keeps the slot occupied. Vanilla tamed mobs only count after capture.
+
+Capture and transfer check both limits for the recipient. Lowering a limit still allows players to release and reclaim existing pets. Registry errors block new registrations and transfers.
+
+* Default value `0` (unlimited)
+* Accepts any nonnegative integer
+* Set with `/carpet petCaptureLimit 3`
+* Categories `REMS`, `Feature`, `Survival`
+
+## PetCaptureTotalLimit
+
+This rule limits all captured species combined per player. With a per-type limit of `3` and a total limit of `5`, owning 3 zombies and 2 skeletons fills every available slot.
+
+* Default value `0` (unlimited)
+* Accepts any nonnegative integer
+* Set with `/carpet petCaptureTotalLimit 5`
+* Categories `REMS`, `Feature`, `Survival`
 
 ## NegativeItemStacks
 This re-implements the "zero-count item" and dispenser duplication effects from the [original tutorial](https://www.bilibili.com/video/BV1Cs411S7ss/); it does not fully revert the old item system.
@@ -393,3 +426,27 @@ This mod must be installed on both the client and the server. To obtain a zero-c
 * Optional Parameters: `true`, `false`
 * Open Method:`/carpet negativeItemStacks true`
 * Categories:`REMS`, `Experimental`
+## HopperCounterWhitelist
+
+Filter each color's displayed counter counts and rates. Other items remain counted and can be expanded with a chat link. Use `/counter [color] whitelist add <item,item>`; omitted colors default to white. Specify items by their IDs. Empty whitelists show all items.
+
+* Default: `false`
+* Enable: `/carpet hopperCounterWhitelist true`
+* Categories: `REMS`, `feature`, `survival`
+
+## HopperCounterWhitelistNotify
+
+Broadcast time, dimension, hopper coordinates, item and elapsed counter duration on the first arrival of each whitelisted item per color. Counter resets rearm notifications. Requires `hopperCounterWhitelist`.
+
+* Default: `false`
+* Enable: `/carpet hopperCounterWhitelistNotify true`
+* Categories: `REMS`, `feature`, `survival`
+
+## HopperCounterWhitelistFreeze
+
+Freeze the game when the first-arrival notification fires and append a frozen-game notice. Requires `hopperCounterWhitelistNotify` to be enabled first; otherwise enabling the rule is rejected with an explanation.
+
+* Default: `false`
+* Enable: `/carpet hopperCounterWhitelistFreeze true`
+* Categories: `REMS`, `feature`, `survival`
+* Resume: `/tick unfreeze`, or `/tick freeze` on 1.20.1.

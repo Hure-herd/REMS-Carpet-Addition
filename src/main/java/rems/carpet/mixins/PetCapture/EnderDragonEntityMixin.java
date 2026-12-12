@@ -66,7 +66,9 @@ public abstract class EnderDragonEntityMixin extends MobEntity {
             //#endif
         }
         PlayerEntity owner = PetCapture.world(dragon).getPlayerByUuid(pet.rems$getPetOwner());
-        if (!PetCapture.world(dragon).isClient() && !pet.rems$isPetSitting() && owner != null && owner.isAlive()) {
+        if (owner == null) PetCapture.followAcrossWorlds(dragon, pet);
+        boolean ridden = !PetCapture.world(dragon).isClient() && PetCapture.controlRiddenPet(dragon);
+        if (!ridden && !PetCapture.world(dragon).isClient() && !pet.rems$isPetSitting() && owner != null && owner.isAlive()) {
             Vec3d movement = new Vec3d(owner.getX() - dragon.getX(), owner.getY() + 10.0 - dragon.getY(), owner.getZ() - dragon.getZ());
             if (movement.lengthSquared() > 16.0 && movement.lengthSquared() < 16384.0) {
                 movement = movement.normalize().multiply(0.3);

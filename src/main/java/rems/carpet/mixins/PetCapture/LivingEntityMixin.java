@@ -25,15 +25,22 @@ import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.server.world.ServerWorld;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import rems.carpet.utils.PetCapture.CapturedPet;
 import rems.carpet.utils.PetCapture.PetCaptureRegistry;
+import rems.carpet.utils.PetCapture.RiderInput;
 
 @Mixin(LivingEntity.class)
-public abstract class LivingEntityMixin {
+public abstract class LivingEntityMixin implements RiderInput {
+    @Shadow protected boolean jumping;
+
+    @Override
+    public boolean rems$isRiderJumping() { return jumping; }
+
     @Inject(method = "onDeath", at = @At("TAIL"))
     private void releasePetSlot(DamageSource source, CallbackInfo ci) {
         if ((Object) this instanceof MobEntity mob) PetCaptureRegistry.onDeath(mob);

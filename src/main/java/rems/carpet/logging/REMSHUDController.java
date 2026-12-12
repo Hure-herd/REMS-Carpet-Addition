@@ -22,12 +22,16 @@ package rems.carpet.logging;
 
 import carpet.logging.LoggerRegistry;
 import net.minecraft.server.MinecraftServer;
+import rems.carpet.logging.logger.AutoSaveLogger;
 import rems.carpet.logging.logger.LoadedChunksLogger;
 
 public class REMSHUDController
 {
     public static void updateHUD(MinecraftServer server)
     {
+        if (REMSLoggerRegistry.__autosave) {
+            AutoSaveLogger.getInstance().log(server);
+        }
         doHudLogging(REMSLoggerRegistry.__loadedChunks, LoadedChunksLogger.NAME, LoadedChunksLogger.getInstance());
     }
 

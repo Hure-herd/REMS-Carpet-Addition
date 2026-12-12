@@ -27,6 +27,7 @@ import rems.carpet.command.ClearPearTrail.ClearPearTrailCommand;
 import rems.carpet.command.CommandBlockWhitelist.CommandBlockWhitelist;
 import rems.carpet.command.soundsuppressionintroduce.SetNoiseSuppressorCommand;
 import rems.carpet.command.PetTransfer.PetTransferCommand;
+import rems.carpet.command.PetTransfer.PetCommand;
 import rems.carpet.command.VoidTrading.NoEndGatewayTicketCommand;
 
 
@@ -37,6 +38,7 @@ public class Commands {
         //#endif
         SetNoiseSuppressorCommand.register(dispatcher, context);
         PetTransferCommand.register(dispatcher);
+        PetCommand.register(dispatcher);
         ClearPearTrailCommand.register(dispatcher);
         CommandBlockWhitelist.register(dispatcher);
     }

@@ -26,15 +26,24 @@ import net.minecraft.util.math.Vec3d;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class ClearPearTrail {
     public static final Map<String, List<Vec3d>> PATH_CACHE = new ConcurrentHashMap<>();
     public static final Map<String, List<Vec3d>> VELOCITY_CACHE = new ConcurrentHashMap<>();
-    public static final Map<String, HitResult> HIT_CACHE = new ConcurrentHashMap<>();
+    public static final Map<String, HitResult.Type> HIT_CACHE = new ConcurrentHashMap<>();
+    private static final AtomicLong GENERATION = new AtomicLong();
 
-    public static void clearAll() {
+    public static long generation() {
+        return GENERATION.get();
+    }
+
+    public static int clearAll() {
+        int count = PATH_CACHE.size();
+        GENERATION.incrementAndGet();
         PATH_CACHE.clear();
         VELOCITY_CACHE.clear();
         HIT_CACHE.clear();
+        return count;
     }
 }
